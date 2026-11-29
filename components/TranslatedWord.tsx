@@ -11,6 +11,9 @@ const keyFor = (lang: string, w: Pick<Word, "word" | "part_of_speech">) =>
 /** Translations already fetched in this tab, shared by every page. */
 const cache = new Map<string, WordTranslation>();
 
+/** Most words the translate API accepts in one request. */
+const BATCH = 8;
+
 /**
  * Translations of quiz words into `lang`, keyed by English word.
  * Returns `null` for English, `undefined` while loading, or an error message.
@@ -32,16 +35,23 @@ export function useWordTranslations(
       const [, word, pos] = k.split("|");
       return { word, pos };
     });
-    const params = new URLSearchParams({ lang: lang.code });
-    todo.forEach((t) => params.append("w", `${t.word}:${t.pos}`));
+    // The API takes a few words per request, so bigger lists go in batches.
+    const batches: (typeof todo)[] = [];
+    for (let i = 0; i < todo.length; i += BATCH) batches.push(todo.slice(i, i + BATCH));
     let cancelled = false;
-    fetch(`/api/translate-words?${params}`)
-      .then(async (res) => {
+    Promise.all(
+      batches.map(async (batch) => {
+        const params = new URLSearchParams({ lang: lang.code });
+        batch.forEach((t) => params.append("w", `${t.word}:${t.pos}`));
+        const res = await fetch(`/api/translate-words?${params}`);
         const body = await res.json();
         if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`);
         (body.words as WordTranslation[]).forEach((t, i) =>
-          cache.set(`${lang.code}|${todo[i].word}|${todo[i].pos}`, t),
+          cache.set(`${lang.code}|${batch[i].word}|${batch[i].pos}`, t),
         );
+      }),
+    )
+      .then(() => {
         if (!cancelled) setVersion((v) => v + 1);
       })
       .catch((e: Error) => {

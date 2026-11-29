@@ -14,6 +14,18 @@ const MAX_WORDS = 8;
 const WORD = /^[a-z][a-z' -]{0,39}$/i;
 const POS = /^[a-z ]{0,20}$/i;
 
+const CJK = /[一-鿿]/;
+
+/**
+ * The translation service sometimes adds a part-of-speech tag ("adj. reacio")
+ * or romanization ("预测 yùcè"). Strip those so only the word itself is left.
+ */
+function tidy(text: string, lang: string): string {
+  let t = text.trim().replace(/^(adj|adv|n|v|vt|vi|prep|conj)\.\s*/i, "");
+  if (lang.startsWith("zh") && CJK.test(t)) t = t.replace(/[^　-〿一-鿿＀-￯]/g, "");
+  return t.trim() || text.trim();
+}
+
 /**
  * GET /api/translate-words?lang=zh-CN&w=abhor:verb&w=zest:noun
  * Translates quiz words (and their parts of speech) out of English.
@@ -47,8 +59,8 @@ export async function GET(request: Request) {
           translateText(word, lang.code),
           pos ? translateText(pos, lang.code) : "",
         ]);
-        const result: WordTranslation = { word: w, part_of_speech: p };
-        if (lang.code.startsWith("zh")) result.pinyin = pinyin(w);
+        const result: WordTranslation = { word: tidy(w, lang.code), part_of_speech: tidy(p, lang.code) };
+        if (lang.code.startsWith("zh")) result.pinyin = pinyin(result.word);
         return result;
       }),
     );

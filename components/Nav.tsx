@@ -40,13 +40,13 @@ const links: Tab[] = [
     icon: icon(<path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12l1-8Z" fill="currentColor" />),
   },
   {
-    href: "/isee",
-    label: "ISEE Prep",
-    short: "ISEE",
+    href: "/courses",
+    label: "Courses",
     icon: icon(
       <>
-        <path d="M2.5 9 12 4.5 21.5 9 12 13.5 2.5 9Z" fill="currentColor" />
-        <path d="M6.5 11v5c1.5 1.5 3.5 2.3 5.5 2.3s4-.8 5.5-2.3v-5M21.5 9v5" />
+        <path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15.5H5.5A1.5 1.5 0 0 1 4 18V5.5Z" fill="currentColor" />
+        <path d="M13 4h5.5c.8 0 1.5.7 1.5 1.5V18c0 .8-.7 1.5-1.5 1.5H13V4Z" />
+        <path d="M15.5 8h2M15.5 11h2" />
       </>,
     ),
   },
