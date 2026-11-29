@@ -1,6 +1,6 @@
 "use client";
 
-import { BackgroundPicker, HobbiesForm, useAccount } from "@/components/Account";
+import { AudienceSetting, BackgroundPicker, HobbiesForm, useAccount } from "@/components/Account";
 import { SubPageHeader } from "@/components/Follows";
 
 export default function SettingsPage() {
@@ -21,6 +21,16 @@ export default function SettingsPage() {
 
       <div className="card mt-6 p-6">
         <BackgroundPicker />
+      </div>
+
+      <div className="card mt-6 p-6">
+        <h2 className="font-serif text-xl font-semibold">Look and feel</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Same words and quizzes either way; this only changes how the app looks.
+        </p>
+        <div className="mt-5">
+          <AudienceSetting />
+        </div>
       </div>
 
       <button type="button" onClick={signOut} className="btn-secondary mt-8">

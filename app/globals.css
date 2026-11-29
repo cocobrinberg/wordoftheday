@@ -394,3 +394,125 @@ h3 {
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Adult look. Kid accounts (the default) get everything above unchanged.
+   Adult accounts set data-audience="adult" on <html> (see lib/theme.ts), which
+   swaps in a calmer, more professional style: classic type, smaller corners,
+   flat cards and buttons, a plain background and no playful looping motion.
+   The colors themselves come from the adult palette in lib/theme.ts.
+   These rules sit outside any layer so they win over the utilities above.
+   --------------------------------------------------------------------------- */
+
+html[data-audience="adult"] {
+  --font-body: var(--font-pro-sans);
+  --font-display: var(--font-pro-serif);
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
+  --radius-3xl: 0.875rem;
+  --radius-4xl: 1rem;
+}
+
+html[data-audience="adult"] body {
+  background-image: none;
+}
+
+/* Inter reads heavy at the kid look's extra-bold weights. */
+html[data-audience="adult"] .font-extrabold,
+html[data-audience="adult"] .font-bold {
+  font-weight: 600;
+}
+html[data-audience="adult"] .font-black {
+  font-weight: 700;
+}
+html[data-audience="adult"] .font-serif {
+  letter-spacing: -0.01em;
+}
+
+/* Cards: a hairline border and a soft shadow instead of a chunky ledge. */
+html[data-audience="adult"] .card {
+  --tw-ring-shadow: 0 0 0 1px var(--color-stone-200);
+  box-shadow:
+    var(--tw-ring-shadow),
+    0 1px 2px 0 rgb(0 0 0 / 0.04),
+    0 8px 24px -16px color-mix(in oklab, var(--ink) 18%, transparent);
+}
+
+html[data-audience="adult"] .eyebrow {
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+/* Buttons: flat, no 3D "press" and no text shadow. */
+html[data-audience="adult"] .btn-primary,
+html[data-audience="adult"] .btn-go,
+html[data-audience="adult"] .btn-secondary {
+  font-weight: 600;
+  letter-spacing: 0;
+  text-shadow: none;
+  translate: none;
+  --tw-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.08);
+}
+html[data-audience="adult"] .btn-primary {
+  background-color: var(--color-orange-600);
+}
+html[data-audience="adult"] .btn-primary:hover:not(:disabled) {
+  background-color: var(--color-orange-700);
+}
+html[data-audience="adult"] .btn-secondary {
+  --tw-ring-shadow: 0 0 0 1px var(--color-stone-300);
+}
+
+html[data-audience="adult"] .input {
+  font-weight: 400;
+  background-color: white;
+  --tw-ring-shadow: 0 0 0 1px var(--color-stone-300);
+}
+html[data-audience="adult"] .input:focus {
+  --tw-ring-shadow: 0 0 0 2px var(--color-orange-500);
+}
+
+html[data-audience="adult"] .link {
+  font-weight: 500;
+  text-decoration-thickness: 1px;
+}
+
+html[data-audience="adult"] .chip {
+  font-weight: 600;
+}
+
+/* The game-tile ledges used across pages (shadow-[0_4px_0_0_…] and friends) go flat,
+   and the matching press-down / lift-up movement goes with them. */
+html[data-audience="adult"] [class*="shadow-[0_"] {
+  --tw-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.08) !important;
+}
+html[data-audience="adult"] [class*="shadow-[0_"],
+html[data-audience="adult"] [class*="translate-y-[3px]"],
+html[data-audience="adult"] [class*="translate-y-[4px]"],
+html[data-audience="adult"] [class*="hover:-translate-y-"] {
+  translate: none !important;
+}
+html[data-audience="adult"] [class*="[text-shadow:"] {
+  text-shadow: none;
+}
+
+/* No looping, bouncy or celebratory motion. */
+html[data-audience="adult"] :is(
+    .animate-flicker,
+    .animate-bob,
+    .animate-ring,
+    .animate-streak-pop,
+    .animate-pop,
+    .splash-logo,
+    .splash-tile,
+    .splash-star,
+    .splash-letter,
+    .splash-bar
+  ) {
+  animation: none;
+}
+html[data-audience="adult"] .xp-shine::after,
+html[data-audience="adult"] :is(.confetti, .splash-sparkle) {
+  display: none;
+}

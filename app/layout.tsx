@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fredoka, Nunito } from "next/font/google";
+import { Fredoka, Inter, Nunito, Source_Serif_4 } from "next/font/google";
 import Nav from "@/components/Nav";
 import AccountGate from "@/components/Account";
 import Splash from "@/components/Splash";
@@ -8,6 +8,9 @@ import "./globals.css";
 // Friendly rounded type: Nunito for reading, Fredoka for headings and big numbers.
 const sans = Nunito({ variable: "--font-body", subsets: ["latin"] });
 const display = Fredoka({ variable: "--font-display", subsets: ["latin"] });
+// Adult accounts swap to these for a more professional look (see globals.css).
+const proSans = Inter({ variable: "--font-pro-sans", subsets: ["latin"] });
+const proSerif = Source_Serif_4({ variable: "--font-pro-serif", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Word of the Day",
@@ -20,7 +23,10 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${sans.variable} ${display.variable} h-full antialiased`}>
+    <html lang="en" className={`${sans.variable} ${display.variable} ${proSans.variable} ${proSerif.variable} h-full antialiased`}
+      data-audience="kid"
+      suppressHydrationWarning
+    >
       <body className="flex min-h-full flex-col bg-(--page-bg) font-sans text-ink transition-colors">
         <Splash />
         <Nav />

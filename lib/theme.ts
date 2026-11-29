@@ -10,7 +10,13 @@
  *  - the orange and yellow "game" colors (streak flames, XP, stars) follow the
  *    accent hue too, unless the pick is already warm (butter, peach).
  * Neutral picks (white, sand) keep the default warm-amber look.
+ *
+ * Adult accounts get a calmer, professional palette instead: the accent and
+ * game colors become a fixed deep navy and soft slate whatever the background,
+ * and the neutrals stay a cool gray.
  */
+
+export type Audience = "kid" | "adult";
 
 type Oklch = { l: number; c: number; h: number };
 
@@ -45,6 +51,12 @@ const GAME_L = [0.98, 0.954, 0.901, 0.837, 0.75, 0.68, 0.6, 0.52, 0.45, 0.4, 0.2
 const GAME_C = [0.016, 0.04, 0.08, 0.13, 0.18, 0.2, 0.2, 0.17, 0.14, 0.11, 0.08];
 const GLOW_L = [0.987, 0.973, 0.945, 0.905, 0.852, 0.795, 0.681, 0.554, 0.476, 0.421, 0.286];
 const GLOW_C = [0.026, 0.06, 0.1, 0.14, 0.16, 0.16, 0.14, 0.12, 0.1, 0.08, 0.06];
+// Adult palette: a darker, quieter navy for buttons and banners, near-gray slate for highlights.
+const PRO_HUE = 262;
+const PRO_L = [0.975, 0.935, 0.87, 0.78, 0.6, 0.47, 0.41, 0.35, 0.3, 0.26, 0.19];
+const PRO_C = [0.012, 0.03, 0.055, 0.085, 0.13, 0.135, 0.12, 0.1, 0.085, 0.07, 0.05];
+const SLATE_L = [0.985, 0.965, 0.93, 0.88, 0.78, 0.68, 0.56, 0.47, 0.4, 0.34, 0.24];
+const SLATE_C = [0.006, 0.012, 0.02, 0.03, 0.04, 0.045, 0.04, 0.035, 0.03, 0.025, 0.02];
 
 export const THEME_VARS = [
   "--page-bg",
@@ -60,12 +72,29 @@ export const THEME_VARS = [
 ];
 
 /** CSS variables for a background color; null values fall back to the stylesheet. */
-export function themeFor(hex: string): Record<string, string | null> {
+export function themeFor(hex: string, audience: Audience = "kid"): Record<string, string | null> {
   const vars: Record<string, string | null> = Object.fromEntries(THEME_VARS.map((v) => [v, null]));
   const bg = hexToOklch(hex);
 
   // Too dark to read text on: use a pale wash of that color for the page instead.
   vars["--page-bg"] = bg.l < 0.82 ? css(0.965, Math.min(bg.c, 0.035), bg.h) : hex;
+
+  if (audience === "adult") {
+    // A faint tint of the background in the grays; the accents are fixed.
+    const neutral = bg.c < 0.012;
+    const h = neutral ? PRO_HUE : bg.h;
+    const tint = neutral ? 0.008 : Math.min(0.012, bg.c * 0.4);
+    STEPS.forEach((step, i) => {
+      vars[`--color-stone-${step}`] = css(NEUTRAL_L[i], tint * (i < 2 ? 0.6 : 1), h);
+      vars[`--color-amber-${step}`] = css(PRO_L[i], PRO_C[i] * 0.8, PRO_HUE);
+      vars[`--color-orange-${step}`] = css(PRO_L[i], PRO_C[i], PRO_HUE);
+      vars[`--color-yellow-${step}`] = css(SLATE_L[i], SLATE_C[i], PRO_HUE - 10);
+    });
+    vars["--ink"] = css(0.21, 0.025, PRO_HUE);
+    vars["--accent"] = css(PRO_L[6], PRO_C[6], PRO_HUE);
+    vars["--accent-soft"] = css(PRO_L[1], PRO_C[1], PRO_HUE);
+    return vars;
+  }
 
   // White, gray and other near-neutral picks keep the default palette.
   if (bg.c < 0.012) return vars;
@@ -93,10 +122,12 @@ export function themeFor(hex: string): Record<string, string | null> {
   return vars;
 }
 
-/** Apply a background color's scheme to the whole page. */
-export function applyTheme(hex: string) {
-  const style = document.documentElement.style;
-  for (const [name, value] of Object.entries(themeFor(hex))) {
+/** Apply a background color's scheme, and the kid or adult look, to the whole page. */
+export function applyTheme(hex: string, audience: Audience = "kid") {
+  const root = document.documentElement;
+  root.dataset.audience = audience;
+  const style = root.style;
+  for (const [name, value] of Object.entries(themeFor(hex, audience))) {
     if (value) style.setProperty(name, value);
     else style.removeProperty(name);
   }
