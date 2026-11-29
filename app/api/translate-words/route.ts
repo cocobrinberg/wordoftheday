@@ -1,13 +1,22 @@
 import { pinyin } from "pinyin-pro";
 import { ENGLISH, findLanguage } from "@/lib/languages";
 import { translateText } from "@/lib/translate";
+import { COURSES } from "@/lib/courses";
 
 export type WordTranslation = {
   word: string;
   part_of_speech: string;
   /** Romanization of the word, for Mandarin only. */
   pinyin?: string;
+  /** The definition in the same language, when asked for with `def=1`. */
+  definition?: string;
 };
+
+/** Course definitions by word and part of speech, so only known definitions get translated. */
+const DEFINITIONS = new Map<string, string>();
+for (const c of COURSES) {
+  for (const w of c.words) DEFINITIONS.set(`${w.word.toLowerCase()}|${w.part_of_speech}`, w.definition);
+}
 
 /** Most words asked for at once (a quiz question has four choices). */
 const MAX_WORDS = 8;
@@ -30,12 +39,14 @@ function tidy(text: string, lang: string): string {
 /**
  * GET /api/translate-words?lang=zh-CN&w=abhor:verb&w=zest:noun
  * Translates quiz words (and their parts of speech) out of English.
- * Only short dictionary words are accepted, so this can't be used as a
- * general translation proxy.
+ * With `def=1`, course words also get their definitions translated.
+ * Only short dictionary words are accepted and definitions come from the
+ * course lists, so this can't be used as a general translation proxy.
  */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const lang = findLanguage(params.get("lang"));
+  const withDefs = params.get("def") === "1";
   const items = params.getAll("w").map((s) => {
     const i = s.lastIndexOf(":");
     return i < 0 ? { word: s, pos: "" } : { word: s.slice(0, i), pos: s.slice(i + 1) };
@@ -56,11 +67,14 @@ export async function GET(request: Request) {
   try {
     const words = await Promise.all(
       items.map(async ({ word, pos }) => {
-        const [w, p] = await Promise.all([
+        const def = withDefs ? DEFINITIONS.get(`${word.toLowerCase()}|${pos}`) : undefined;
+        const [w, p, d] = await Promise.all([
           translateText(word, lang.code),
           pos ? translateText(pos, lang.code) : "",
+          def ? translateText(def, lang.code) : undefined,
         ]);
         const result: WordTranslation = { word: tidy(w, lang.code), part_of_speech: tidy(p, lang.code) };
+        if (d) result.definition = d.trim();
         if (lang.code.startsWith("zh")) result.pinyin = pinyin(result.word);
         return result;
       }),

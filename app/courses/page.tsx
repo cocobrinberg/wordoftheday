@@ -75,6 +75,8 @@ export default function Courses() {
   const total = lessonCount(course);
   const learned = wordsLearned(course, cp.completed);
   const missedWords = course.words.filter((w) => cp.missed[w.id]);
+  /** Lessons are entirely in the chosen language; typing is skipped for scripts that are hard to type. */
+  const spelling = !lang.nonLatin;
 
   function update(next: Progress) {
     setProgress(next);
@@ -98,14 +100,16 @@ export default function Courses() {
     const title =
       lesson.kind === "review" ? `Unit ${unit.number} review` : `Unit ${unit.number} · Lesson ${n}`;
     const steps =
-      lesson.kind === "review" ? buildReview(lesson.words, course.words, 10) : buildLesson(lesson.words, course.words);
+      lesson.kind === "review"
+        ? buildReview(lesson.words, course.words, 10, spelling)
+        : buildLesson(lesson.words, course.words, spelling);
     start(lesson, unit, title, steps);
   }
 
   function startPractice() {
     // Most-missed words first.
     const words = [...missedWords].sort((a, b) => cp.missed[b.id] - cp.missed[a.id]).slice(0, 8);
-    start(null, null, "Practice your mistakes", buildReview(words, course.words, 8));
+    start(null, null, "Practice your mistakes", buildReview(words, course.words, 8, spelling));
   }
 
   function restart() {

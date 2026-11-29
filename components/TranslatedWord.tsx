@@ -17,16 +17,20 @@ const BATCH = 8;
 /**
  * Translations of quiz words into `lang`, keyed by English word.
  * Returns `null` for English, `undefined` while loading, or an error message.
+ * With `definitions`, course words also come back with a translated definition.
  */
 export function useWordTranslations(
   words: Pick<Word, "word" | "part_of_speech">[],
   lang: Language,
+  { definitions = false }: { definitions?: boolean } = {},
 ): { get: (w: Pick<Word, "word" | "part_of_speech">) => WordTranslation | undefined; loading: boolean; error: string | null } {
   const [, setVersion] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const isEnglish = lang.code === ENGLISH.code;
-  const missing = isEnglish ? [] : words.filter((w) => !cache.has(keyFor(lang.code, w)));
-  const missingKey = missing.map((w) => keyFor(lang.code, w)).join(",");
+  // Lookups with definitions are cached apart from word-only ones.
+  const ck = definitions ? `${lang.code}+def` : lang.code;
+  const missing = isEnglish ? [] : words.filter((w) => !cache.has(keyFor(ck, w)));
+  const missingKey = missing.map((w) => keyFor(ck, w)).join(",");
   const error = errors[missingKey] ?? null;
 
   useEffect(() => {
@@ -42,12 +46,13 @@ export function useWordTranslations(
     Promise.all(
       batches.map(async (batch) => {
         const params = new URLSearchParams({ lang: lang.code });
+        if (definitions) params.set("def", "1");
         batch.forEach((t) => params.append("w", `${t.word}:${t.pos}`));
         const res = await fetch(`/api/translate-words?${params}`);
         const body = await res.json();
         if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`);
         (body.words as WordTranslation[]).forEach((t, i) =>
-          cache.set(`${lang.code}|${batch[i].word}|${batch[i].pos}`, t),
+          cache.set(`${ck}|${batch[i].word}|${batch[i].pos}`, t),
         );
       }),
     )
@@ -60,10 +65,10 @@ export function useWordTranslations(
     return () => {
       cancelled = true;
     };
-  }, [missingKey, lang.code, errors]);
+  }, [missingKey, lang.code, ck, definitions, errors]);
 
   return {
-    get: (w) => (isEnglish ? undefined : cache.get(keyFor(lang.code, w))),
+    get: (w) => (isEnglish ? undefined : cache.get(keyFor(ck, w))),
     loading: missing.length > 0 && !error,
     error,
   };

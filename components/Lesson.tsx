@@ -107,20 +107,23 @@ function SpeakButton({ text, lang, label }: { text: string; lang: string; label:
   );
 }
 
-/** The translated form of a word, with pinyin for Mandarin. */
-function Translation({ t, lang, className = "" }: { t: WordTranslation | undefined; lang: Language; className?: string }) {
-  if (!t) return null;
+/** Pinyin under a Mandarin word. */
+function Pinyin({ t, className = "" }: { t: WordTranslation | undefined; className?: string }) {
+  if (!t?.pinyin) return null;
   return (
-    <span lang={lang.code} dir={lang.rtl ? "rtl" : "ltr"} className={`inline-flex flex-col ${className}`}>
-      <span className="font-serif font-semibold">{t.word}</span>
-      {t.pinyin && (
-        <span lang="zh-Latn-pinyin" className="text-[0.8em] font-bold tracking-wide opacity-80">
-          {t.pinyin}
-        </span>
-      )}
+    <span lang="zh-Latn-pinyin" className={`block text-[0.8em] font-bold tracking-wide opacity-80 ${className}`}>
+      {t.pinyin}
     </span>
   );
 }
+
+/** Lower case without accents, so "Valiente" and "valiénte" both count. */
+const plain = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .trim();
 
 function Prompt({ eyebrow, children }: { eyebrow: ReactNode; children: ReactNode }) {
   return (
@@ -178,18 +181,18 @@ function ChoiceButton({
 
 function MatchBoard({
   words,
-  lang,
-  tr,
+  show,
+  langAttr,
   onMiss,
   onDone,
 }: {
   words: Word[];
-  lang: Language;
-  tr: (w: Word) => WordTranslation | undefined;
+  /** The word as shown, in the chosen language. */
+  show: (w: Word) => Word;
+  langAttr: { lang: string; dir: "ltr" | "rtl" };
   onMiss: (w: Word) => void;
   onDone: () => void;
 }) {
-  const english = lang.code === ENGLISH.code;
   const [left] = useState(() => words);
   // The right column is shuffled once, when the step first shows.
   const [right] = useState(() => shuffle(words));
@@ -249,19 +252,13 @@ function MatchBoard({
   return (
     <div className="grid grid-cols-2 gap-3">
       <div className="flex flex-col gap-3">
-        {left.map((w) => tile("l", w, <span className="font-serif text-lg font-semibold">{w.word}</span>))}
+        {left.map((w) =>
+          tile("l", w, <span {...langAttr} className="font-serif text-lg font-semibold">{show(w).word}</span>),
+        )}
       </div>
       <div className="flex flex-col gap-3">
         {right.map((w) =>
-          tile(
-            "r",
-            w,
-            english ? (
-              <span className="text-sm leading-snug font-semibold">{w.definition}</span>
-            ) : (
-              <Translation t={tr(w)} lang={lang} className="text-lg" />
-            ),
-          ),
+          tile("r", w, <span {...langAttr} className="text-sm leading-snug font-semibold">{show(w).definition}</span>),
         )}
       </div>
     </div>
@@ -314,10 +311,22 @@ export default function LessonPlayer({
   const english = lang.code === ENGLISH.code;
   const want = [...stepWords(step), ...stepWords(steps[pos + 1])];
   const unique = want.filter((w, i) => want.findIndex((x) => x.word === w.word) === i);
-  const translations = useWordTranslations(unique, lang);
+  // The whole lesson is in the chosen language: words and definitions alike.
+  const translations = useWordTranslations(unique, lang, { definitions: true });
   const tr = (w: Word) => translations.get(w);
   const ready =
     english || !!translations.error || stepWords(step).every((w) => translations.get(w) !== undefined);
+  /** A word as shown. Answers are still checked by the English word, which stays the id. */
+  const show = (w: Word): Word => {
+    const t = tr(w);
+    if (!t) return w;
+    return { ...w, word: t.word, part_of_speech: t.part_of_speech || w.part_of_speech, definition: t.definition ?? w.definition };
+  };
+  const inLang = !english && !translations.error;
+  const langAttr = inLang
+    ? { lang: lang.code, dir: (lang.rtl ? "rtl" : "ltr") as "ltr" | "rtl" }
+    : { lang: ENGLISH.code, dir: "ltr" as const };
+  const speakCode = inLang ? lang.code : ENGLISH.code;
 
   useEffect(() => {
     // Sound preference is per browser, read after the first render.
@@ -364,12 +373,13 @@ export default function LessonPlayer({
     if (!step || checked || !ready) return;
     if (step.kind === "intro") return advance();
     if (step.kind === "spell") {
-      const guess = typed.trim().toLowerCase();
+      const guess = plain(typed);
       if (!guess) return;
-      const answer = step.word.word.toLowerCase();
+      const shown = show(step.word).word;
+      const answer = plain(shown);
       if (guess === answer) return grade(true, step.word);
       if (answer.length >= 6 && distance(guess, answer) === 1)
-        return grade(true, step.word, `Watch the spelling: ${step.word.word}`);
+        return grade(true, step.word, `Watch the spelling: ${shown}`);
       return grade(false, step.word);
     }
     if (step.kind === "pick-word" || step.kind === "pick-meaning") {
@@ -585,30 +595,26 @@ export default function LessonPlayer({
             }
           >
             <div className="card relative overflow-hidden px-6 py-7 sm:px-8">
-              <div className="flex items-start justify-between gap-4">
+              <div {...langAttr} className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="font-serif text-4xl font-bold break-words text-ink sm:text-5xl">{step.word.word}</p>
+                  <p className="font-serif text-4xl font-bold break-words text-ink sm:text-5xl">{show(step.word).word}</p>
+                  <Pinyin t={tr(step.word)} className={`mt-1 text-xl ${palette.text}`} />
                   <p className="mt-1 text-sm font-extrabold tracking-wide text-stone-400 italic">
-                    {step.word.part_of_speech}
+                    {show(step.word).part_of_speech}
                   </p>
                 </div>
-                <SpeakButton text={step.word.word} lang={ENGLISH.code} label={`Hear “${step.word.word}”`} />
+                <SpeakButton text={show(step.word).word} lang={speakCode} label={`Hear “${show(step.word).word}”`} />
               </div>
-              <p className="mt-5 text-xl leading-snug font-semibold text-stone-700">{step.word.definition}</p>
-              {!english && tr(step.word) && (
-                <div className={`mt-6 flex items-center justify-between gap-3 rounded-2xl ${palette.soft} px-4 py-3`}>
-                  <div>
-                    <p className="eyebrow">In {lang.name}</p>
-                    <Translation t={tr(step.word)} lang={lang} className={`mt-1 text-2xl ${palette.text}`} />
-                  </div>
-                  <SpeakButton text={tr(step.word)!.word} lang={lang.code} label={`Hear it in ${lang.name}`} />
-                </div>
-              )}
+              <p {...langAttr} className="mt-5 text-xl leading-snug font-semibold text-stone-700">
+                {show(step.word).definition}
+              </p>
             </div>
           </Prompt>
         ) : step.kind === "pick-word" ? (
           <Prompt eyebrow="Which word means…">
-            <p className="font-serif text-2xl leading-snug font-semibold text-ink sm:text-3xl">{step.word.definition}</p>
+            <p {...langAttr} className="font-serif text-2xl leading-snug font-semibold text-ink sm:text-3xl">
+              {show(step.word).definition}
+            </p>
             <ul className="mt-6 grid gap-3 sm:grid-cols-2">
               {step.choices.map((c, i) => (
                 <li key={c.word}>
@@ -618,14 +624,10 @@ export default function LessonPlayer({
                     onClick={() => setSelected(c.word)}
                     state={choiceState(c, step.word, selected, checked)}
                   >
-                    {english || !tr(c) ? (
-                      <span className="font-serif text-xl font-semibold">{c.word}</span>
-                    ) : (
-                      <span className="flex flex-col">
-                        <Translation t={tr(c)} lang={lang} className="text-xl" />
-                        {checked && <span className="text-xs font-bold text-stone-500">English: {c.word}</span>}
-                      </span>
-                    )}
+                    <span {...langAttr} className="font-serif text-xl font-semibold">
+                      {show(c).word}
+                      <Pinyin t={tr(c)} className="font-sans" />
+                    </span>
                   </ChoiceButton>
                 </li>
               ))}
@@ -634,10 +636,10 @@ export default function LessonPlayer({
         ) : step.kind === "pick-meaning" ? (
           <Prompt eyebrow="What does this word mean?">
             <div className="flex items-center gap-4">
-              <SpeakButton text={step.word.word} lang={ENGLISH.code} label={`Hear “${step.word.word}”`} />
-              <div>
-                <p className="font-serif text-4xl font-bold text-ink">{step.word.word}</p>
-                {!english && <Translation t={tr(step.word)} lang={lang} className={`text-base ${palette.text}`} />}
+              <SpeakButton text={show(step.word).word} lang={speakCode} label={`Hear “${show(step.word).word}”`} />
+              <div {...langAttr}>
+                <p className="font-serif text-4xl font-bold text-ink">{show(step.word).word}</p>
+                <Pinyin t={tr(step.word)} className={`text-lg ${palette.text}`} />
               </div>
             </div>
             <ul className="mt-6 grid gap-3">
@@ -649,18 +651,18 @@ export default function LessonPlayer({
                     onClick={() => setSelected(c.word)}
                     state={choiceState(c, step.word, selected, checked)}
                   >
-                    <span className="font-semibold leading-snug">{c.definition}</span>
+                    <span {...langAttr} className="font-semibold leading-snug">{show(c).definition}</span>
                   </ChoiceButton>
                 </li>
               ))}
             </ul>
           </Prompt>
         ) : step.kind === "match" ? (
-          <Prompt eyebrow={english ? "Tap the matching pairs" : `Match each word to its ${lang.name}`}>
+          <Prompt eyebrow="Tap the matching pairs">
             <MatchBoard
               words={step.words}
-              lang={lang}
-              tr={tr}
+              show={show}
+              langAttr={langAttr}
               onMiss={(w) => {
                 onAnswer(w, false);
                 setStats((s) => ({ ...s, combo: 0 }));
@@ -675,15 +677,11 @@ export default function LessonPlayer({
           </Prompt>
         ) : (
           <Prompt eyebrow="Type the word">
-            <p className="font-serif text-2xl leading-snug font-semibold text-ink sm:text-3xl">{step.word.definition}</p>
-            {!english && tr(step.word) && (
-              <p className="mt-3 flex items-center gap-2 font-bold text-stone-500">
-                Hint:
-                <Translation t={tr(step.word)} lang={lang} className={palette.text} />
-              </p>
-            )}
+            <p {...langAttr} className="font-serif text-2xl leading-snug font-semibold text-ink sm:text-3xl">
+              {show(step.word).definition}
+            </p>
             <div className="mt-5 flex flex-wrap gap-1.5" aria-hidden>
-              {step.word.word.split("").map((ch, i) => (
+              {Array.from(show(step.word).word).map((ch, i) => (
                 <span
                   key={i}
                   className={`grid h-9 w-7 place-items-center rounded-lg font-serif text-lg font-bold ${
@@ -707,7 +705,8 @@ export default function LessonPlayer({
               autoCorrect="off"
               autoComplete="off"
               spellCheck={false}
-              placeholder={`Starts with “${step.word.word[0]}”…`}
+              lang={langAttr.lang}
+              placeholder={`Starts with “${Array.from(show(step.word).word)[0]}”…`}
               aria-label="Your answer"
               className={`input mt-5 font-serif text-xl ${
                 checked ? (checked.correct ? "ring-emerald-500 bg-emerald-50" : "ring-rose-400 bg-rose-50") : ""
@@ -755,7 +754,7 @@ export default function LessonPlayer({
                 ) : (
                   <>
                     <p className="font-serif text-2xl font-bold">Correct answer:</p>
-                    <p className="font-bold">{answerText(step, lang, tr)}</p>
+                    <p {...langAttr} className="font-bold">{answerText(step, show, tr)}</p>
                   </>
                 )}
               </div>
@@ -824,11 +823,11 @@ function choiceState(
   return "faded";
 }
 
-function answerText(step: Step, lang: Language, tr: (w: Word) => WordTranslation | undefined): string {
-  if (step.kind === "pick-meaning") return step.word.definition;
+function answerText(step: Step, show: (w: Word) => Word, tr: (w: Word) => WordTranslation | undefined): string {
+  if (step.kind === "pick-meaning") return show(step.word).definition;
   if (step.kind === "pick-word" || step.kind === "spell") {
-    const t = lang.code === ENGLISH.code ? undefined : tr(step.word);
-    return t ? `${step.word.word} (${t.word}${t.pinyin ? ` · ${t.pinyin}` : ""})` : step.word.word;
+    const pinyin = tr(step.word)?.pinyin;
+    return pinyin ? `${show(step.word).word} (${pinyin})` : show(step.word).word;
   }
   return "";
 }

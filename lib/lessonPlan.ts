@@ -22,8 +22,11 @@ export function shuffle<T>(arr: T[]): T[] {
 }
 
 /** Steps a word can be quizzed with, mid-lesson or on a retry. */
-function question(word: Word, pool: Word[], kind?: "pick-word" | "pick-meaning" | "spell"): Step {
-  const k = kind ?? (["pick-word", "pick-meaning", "spell"] as const)[Math.floor(Math.random() * 3)];
+function question(word: Word, pool: Word[], kind?: "pick-word" | "pick-meaning" | "spell", spelling = true): Step {
+  const kinds = spelling ? (["pick-word", "pick-meaning", "spell"] as const) : (["pick-word", "pick-meaning"] as const);
+  let k = kind ?? kinds[Math.floor(Math.random() * kinds.length)];
+  // Without spelling (scripts that are hard to type), pick the word instead.
+  if (k === "spell" && !spelling) k = "pick-word";
   if (k === "spell") return { kind: "spell", word };
   const others = shuffle(pool.filter((w) => w.word !== word.word)).slice(0, 3);
   return { kind: k, word, choices: shuffle([word, ...others]) };
@@ -40,7 +43,7 @@ export function retry(step: Step, pool: Word[]): Step {
  * next one is introduced, then everything is matched up, then each word comes
  * back once more in a harder form (its meaning, or spelling it).
  */
-export function buildLesson(words: Word[], pool: Word[]): Step[] {
+export function buildLesson(words: Word[], pool: Word[], spelling = true): Step[] {
   const steps: Step[] = [];
   words.forEach((w, i) => {
     steps.push({ kind: "intro", word: w });
@@ -48,14 +51,14 @@ export function buildLesson(words: Word[], pool: Word[]): Step[] {
   });
   if (words.length) steps.push(question(words[words.length - 1], pool, "pick-word"));
   if (words.length >= 3) steps.push({ kind: "match", words: shuffle(words) });
-  shuffle(words).forEach((w, i) => steps.push(question(w, pool, i % 2 ? "spell" : "pick-meaning")));
+  shuffle(words).forEach((w, i) => steps.push(question(w, pool, i % 2 ? "spell" : "pick-meaning", spelling)));
   return steps;
 }
 
 /** A review: a mix of questions on up to `size` words, with a match round in the middle. */
-export function buildReview(words: Word[], pool: Word[], size = 8): Step[] {
+export function buildReview(words: Word[], pool: Word[], size = 8, spelling = true): Step[] {
   const picked = shuffle(words).slice(0, size);
-  const steps = picked.map((w) => question(w, pool));
+  const steps = picked.map((w) => question(w, pool, undefined, spelling));
   if (picked.length >= 4) {
     steps.splice(Math.ceil(steps.length / 2), 0, { kind: "match", words: shuffle(picked).slice(0, 5) });
   }
