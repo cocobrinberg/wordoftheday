@@ -103,16 +103,32 @@ export default function LanguagePicker({
   const pro = usePro(account.username);
   const [showPro, setShowPro] = useState(false);
   const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState({ left: 0, width: 320 });
   const box = useRef<HTMLFieldSetElement>(null);
 
-  // Close the search on a click outside it.
+  // The search drops down right under the picker, lined up with its right edge
+  // but nudged so it never runs off either side of the screen.
+  function measure() {
+    const rect = box.current?.getBoundingClientRect();
+    if (!rect) return;
+    const vw = document.documentElement.clientWidth;
+    const width = Math.min(320, vw - 24);
+    const screenLeft = Math.min(Math.max(rect.right - width, 12), vw - width - 12);
+    setPlace({ left: screenLeft - rect.left, width });
+  }
+
+  // Close the search on a click outside it; keep it placed if the window resizes.
   useEffect(() => {
     if (!open) return;
     function onDown(e: PointerEvent) {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     }
     document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
+    window.addEventListener("resize", measure);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("resize", measure);
+    };
   }, [open]);
 
   return (
@@ -136,11 +152,16 @@ export default function LanguagePicker({
           pro={pro}
           open={open}
           picked={value.pro ? value : null}
-          onClick={() => (pro ? setOpen((o) => !o) : setShowPro(true))}
+          onClick={() => {
+            if (!pro) return setShowPro(true);
+            if (!open) measure();
+            setOpen(!open);
+          }}
         />
       </div>
       {open && (
         <LanguageSearch
+          style={place}
           value={value}
           onPick={(l) => {
             onChange(l);
@@ -154,7 +175,7 @@ export default function LanguagePicker({
   );
 }
 
-/** A shiny "More" button: opens the language search with Pro, or the Pro offer without. */
+/** The "More" button: opens the language search with Pro, or the Pro offer without. */
 function MoreButton({
   pro,
   open,
@@ -166,6 +187,12 @@ function MoreButton({
   picked: Language | null;
   onClick: () => void;
 }) {
+  // Looks like the other language pills; filled in when a "more" language is chosen.
+  const tone = picked
+    ? "bg-orange-500 text-white shadow-[0_3px_0_0_var(--color-orange-700)]"
+    : open
+      ? "bg-stone-100 text-ink"
+      : "text-stone-500 hover:bg-stone-100 hover:text-ink";
   return (
     <button
       type="button"
@@ -173,18 +200,9 @@ function MoreButton({
       aria-expanded={pro ? open : undefined}
       aria-haspopup={pro ? "dialog" : undefined}
       title={pro ? "Search all languages" : `${PRO_LANGUAGES.length} more languages with Pro`}
-      className={`xp-shine group inline-flex items-center gap-1.5 rounded-xl py-1 ps-1 pe-2.5 text-sm font-extrabold text-white transition [text-shadow:0_1px_0_rgb(0_0_0/0.18)] hover:brightness-110 ${
-        pro
-          ? "bg-linear-to-br from-sky-400 via-indigo-500 to-fuchsia-500 shadow-[0_3px_0_0_var(--color-indigo-800)]"
-          : "bg-linear-to-br from-amber-300 via-orange-400 to-pink-500 shadow-[0_3px_0_0_var(--color-pink-700)]"
-      } ${picked || open ? "ring-2 ring-indigo-300" : ""}`}
+      className={`inline-flex items-center gap-1.5 rounded-xl py-1.5 ps-2.5 pe-2 text-sm font-extrabold transition ${tone}`}
     >
-      <span
-        aria-hidden
-        className="grid size-7 place-items-center rounded-lg bg-white/25 text-base transition-transform group-hover:scale-110 group-hover:rotate-12"
-      >
-        {pro ? "🌍" : "👑"}
-      </span>
+      {pro ? <GlobeIcon /> : <span aria-hidden>👑</span>}
       <span lang={picked?.code} className="max-w-28 truncate">
         {picked ? picked.native : "More"}
       </span>
@@ -192,17 +210,17 @@ function MoreButton({
         <svg
           viewBox="0 0 24 24"
           aria-hidden
-          className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`}
+          className={`size-3.5 opacity-70 transition-transform ${open ? "rotate-180" : ""}`}
           fill="none"
           stroke="currentColor"
-          strokeWidth="3.5"
+          strokeWidth="3"
           strokeLinecap="round"
           strokeLinejoin="round"
         >
           <path d="m6 9 6 6 6-6" />
         </svg>
       ) : (
-        <span className="rounded-md bg-white/25 px-1.5 text-[0.7rem] leading-5">
+        <span className="rounded-md bg-amber-100 px-1.5 text-[0.7rem] leading-5 text-amber-700">
           +{PRO_LANGUAGES.length}
         </span>
       )}
@@ -210,12 +228,31 @@ function MoreButton({
   );
 }
 
+function GlobeIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden
+      className="size-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3Z" />
+    </svg>
+  );
+}
+
 /** Pop-over to search every language; says so kindly when one isn't available yet. */
 function LanguageSearch({
+  style,
   value,
   onPick,
   onClose,
 }: {
+  style: { left: number; width: number };
   value: Language;
   onPick: (l: Language) => void;
   onClose: () => void;
@@ -228,8 +265,8 @@ function LanguageSearch({
     <div
       role="dialog"
       aria-label="Search languages"
-      // Phones: a sheet above the tab bar. Wider screens: drops down under the picker.
-      className="animate-rise fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 overflow-hidden rounded-2xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:bottom-auto sm:mt-3 sm:w-80 bg-white ring-2 ring-stone-200 shadow-[0_5px_0_0_var(--color-stone-200),0_24px_40px_-20px_rgb(0_0_0/0.35)] sm:right-0 sm:left-auto"
+      style={style}
+      className="animate-rise absolute top-full z-30 mt-2 overflow-hidden rounded-2xl bg-white ring-2 ring-stone-200 shadow-[0_5px_0_0_var(--color-stone-200),0_24px_40px_-20px_rgb(0_0_0/0.35)]"
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
       }}
