@@ -28,8 +28,20 @@ function question(word: Word, pool: Word[], kind?: "pick-word" | "pick-meaning" 
   // Without spelling (scripts that are hard to type), pick the word instead.
   if (k === "spell" && !spelling) k = "pick-word";
   if (k === "spell") return { kind: "spell", word };
-  const others = shuffle(pool.filter((w) => w.word !== word.word)).slice(0, 3);
-  return { kind: k, word, choices: shuffle([word, ...others]) };
+  return { kind: k, word, choices: shuffle([word, ...wrongChoices(word, pool)]) };
+}
+
+/**
+ * Three wrong answers that start with the same letter as the word, so an
+ * "a" word is only ever mixed with other "a" words. If the course has too
+ * few words with that letter, the rest are filled from any letter.
+ */
+function wrongChoices(word: Word, pool: Word[]): Word[] {
+  const first = (w: Word) => w.word[0]?.toLowerCase();
+  const others = pool.filter((w) => w.word !== word.word);
+  const same = shuffle(others.filter((w) => first(w) === first(word))).slice(0, 3);
+  const rest = shuffle(others.filter((w) => first(w) !== first(word))).slice(0, 3 - same.length);
+  return [...same, ...rest];
 }
 
 /** The same question again with new choices, for words missed earlier in the lesson. */
