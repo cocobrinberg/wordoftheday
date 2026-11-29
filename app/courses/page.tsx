@@ -21,6 +21,8 @@ import { Loading } from "@/components/Status";
 import { useAccount } from "@/components/Account";
 import LanguagePicker, { useLanguage } from "@/components/LanguagePicker";
 import LessonPlayer, { type LessonResult } from "@/components/Lesson";
+import GetPro from "@/components/GetPro";
+import { usePro } from "@/lib/pro";
 
 /** Sideways offsets (px) for nodes in a unit, so the path winds like a trail. */
 const WIND = [0, 52, 80, 52, 0, -52, -80, -52];
@@ -46,6 +48,7 @@ function wordsLearned(course: Course, completed: number) {
 
 export default function Courses() {
   const { account } = useAccount();
+  const pro = usePro(account.username);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [lang, setLang] = useLanguage();
   const [active, setActive] = useState<Active | null>(null);
@@ -153,6 +156,7 @@ export default function Courses() {
         palette={active.unit?.palette ?? units[0].palette}
         lang={lang}
         startedAt={active.startedAt}
+        unlimitedHearts={pro}
         onAnswer={onAnswer}
         onFinish={onFinish}
         onQuit={quit}
@@ -171,7 +175,10 @@ export default function Courses() {
           <p className="eyebrow text-accent">Learn step by step</p>
           <h1 className="page-title mt-2">Courses</h1>
         </div>
-        <LanguagePicker value={lang} onChange={setLang} />
+        <div className="flex flex-wrap items-center gap-3">
+          <GetPro />
+          <LanguagePicker value={lang} onChange={setLang} />
+        </div>
       </div>
 
       {/* Course picker */}

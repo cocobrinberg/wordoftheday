@@ -111,7 +111,7 @@ function SpeakButton({ text, lang, label }: { text: string; lang: string; label:
 function Translation({ t, lang, className = "" }: { t: WordTranslation | undefined; lang: Language; className?: string }) {
   if (!t) return null;
   return (
-    <span lang={lang.code} className={`inline-flex flex-col ${className}`}>
+    <span lang={lang.code} dir={lang.rtl ? "rtl" : "ltr"} className={`inline-flex flex-col ${className}`}>
       <span className="font-serif font-semibold">{t.word}</span>
       {t.pinyin && (
         <span lang="zh-Latn-pinyin" className="text-[0.8em] font-bold tracking-wide opacity-80">
@@ -277,6 +277,7 @@ export default function LessonPlayer({
   palette,
   lang,
   startedAt,
+  unlimitedHearts = false,
   onAnswer,
   onQuit,
   onFinish,
@@ -288,6 +289,8 @@ export default function LessonPlayer({
   palette: Palette;
   lang: Language;
   startedAt: number;
+  /** Pro: mistakes never end the lesson, and no hearts are shown. */
+  unlimitedHearts?: boolean;
   onAnswer: (w: Word, correct: boolean) => void;
   onQuit: () => void;
   onFinish: (r: LessonResult) => void;
@@ -348,8 +351,10 @@ export default function LessonPlayer({
     const pickFrom = combo >= 3 ? COMBO_PRAISE : PRAISE;
     setChecked({ correct, note, xp, praise: pickFrom[Math.floor(Math.random() * pickFrom.length)] });
     if (!correct) {
-      setHearts((h) => h - 1);
-      setHeartPop((k) => k + 1);
+      if (!unlimitedHearts) {
+        setHearts((h) => h - 1);
+        setHeartPop((k) => k + 1);
+      }
       // Missed questions come back at the end, with fresh choices.
       setSteps((s) => [...s, retry(step, pool)]);
     }
@@ -390,7 +395,7 @@ export default function LessonPlayer({
   }
 
   function advance() {
-    if (checked && !checked.correct && hearts <= 0) {
+    if (checked && !checked.correct && !unlimitedHearts && hearts <= 0) {
       setPhase("failed");
       return;
     }
@@ -523,14 +528,23 @@ export default function LessonPlayer({
             🔥 {stats.combo}
           </span>
         )}
-        <span
-          key={heartPop}
-          className={`flex items-center gap-1 font-serif text-lg font-bold tabular-nums text-rose-500 ${heartPop ? "animate-shake" : ""}`}
-          aria-label={`${hearts} hearts left`}
-        >
-          <Heart className="size-7" />
-          {hearts}
-        </span>
+        {unlimitedHearts ? (
+          <span
+            className="shrink-0 rounded-xl bg-linear-to-br from-amber-300 to-amber-500 px-2 py-1 text-xs font-extrabold tracking-[0.12em] text-amber-950 uppercase"
+            title="Pro: no hearts, keep going after mistakes"
+          >
+            👑 Pro
+          </span>
+        ) : (
+          <span
+            key={heartPop}
+            className={`flex items-center gap-1 font-serif text-lg font-bold tabular-nums text-rose-500 ${heartPop ? "animate-shake" : ""}`}
+            aria-label={`${hearts} hearts left`}
+          >
+            <Heart className="size-7" />
+            {hearts}
+          </span>
+        )}
         <button
           type="button"
           onClick={toggleSound}

@@ -21,7 +21,8 @@ const CJK = /[一-鿿]/;
  * or romanization ("预测 yùcè"). Strip those so only the word itself is left.
  */
 function tidy(text: string, lang: string): string {
-  let t = text.trim().replace(/^(adj|adv|n|v|vt|vi|prep|conj)\.\s*/i, "");
+  // Crowd entries can list alternatives ("exécrons/abhorrez/…"); keep the first.
+  let t = text.split("/")[0].trim().replace(/^(adj|adv|n|v|vt|vi|prep|conj)\.\s*/i, "");
   if (lang.startsWith("zh") && CJK.test(t)) t = t.replace(/[^　-〿一-鿿＀-￯]/g, "");
   return t.trim() || text.trim();
 }
