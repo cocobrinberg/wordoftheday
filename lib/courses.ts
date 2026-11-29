@@ -1,5 +1,6 @@
 import type { Word } from "@/lib/supabase";
 import { ISEE_WORDS } from "@/lib/iseeWords";
+import { MORE } from "@/lib/courseWordsMore";
 import { ACT, GRE, LOWER_ISEE, MIDDLE_ISEE, PHD, SAT, SSAT, WORD_NERD, type Entry } from "@/lib/courseWords";
 
 /** Words per lesson, and lessons per unit (each unit also ends in a review). */
@@ -127,8 +128,23 @@ export type Unit = {
   words: Word[];
 };
 
-function toWords(entries: Entry[]): Word[] {
-  return entries.map(([word, part_of_speech, definition], i) => ({
+const POS: Record<string, string> = { n: "noun", v: "verb", adj: "adjective", adv: "adverb" };
+
+/** A course list plus its extra words from courseWordsMore.ts, without repeats. */
+function toWords(entries: Entry[], courseId?: string): Word[] {
+  const extra = (courseId ? (MORE[courseId] ?? "") : "")
+    .split("\n")
+    .map((line) => line.trim().split("|"))
+    .filter((parts) => parts.length === 3)
+    .map(([w, pos, def]) => [w, POS[pos] ?? pos, def] as Entry);
+  const seen = new Set<string>();
+  const all = [...entries, ...extra].filter(([w]) => {
+    const k = w.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  return all.map(([word, part_of_speech, definition], i) => ({
     id: i + 1,
     word,
     part_of_speech,
@@ -139,15 +155,15 @@ function toWords(entries: Entry[]): Word[] {
 }
 
 export const COURSES: Course[] = [
-  { id: "lower-isee", name: "Lower Level ISEE", tagline: "Grades 4–5", emoji: "🎒", palette: 0, words: toWords(LOWER_ISEE) },
-  { id: "middle-isee", name: "Middle Level ISEE", tagline: "Grades 6–7", emoji: "✏️", palette: 1, words: toWords(MIDDLE_ISEE) },
+  { id: "lower-isee", name: "Lower Level ISEE", tagline: "Grades 4–5", emoji: "🎒", palette: 0, words: toWords(LOWER_ISEE, "lower-isee") },
+  { id: "middle-isee", name: "Middle Level ISEE", tagline: "Grades 6–7", emoji: "✏️", palette: 1, words: toWords(MIDDLE_ISEE, "middle-isee") },
   { id: "upper-isee", name: "Upper Level ISEE", tagline: "Grades 8–11", emoji: "🎓", palette: 2, words: ISEE_WORDS },
-  { id: "ssat", name: "SSAT", tagline: "Private school entrance", emoji: "🧭", palette: 5, words: toWords(SSAT) },
-  { id: "act", name: "ACT", tagline: "College admissions", emoji: "🏁", palette: 4, words: toWords(ACT) },
-  { id: "sat", name: "SAT", tagline: "College admissions", emoji: "📝", palette: 3, words: toWords(SAT) },
-  { id: "gre", name: "GRE", tagline: "Grad school", emoji: "🧠", palette: 6, words: toWords(GRE) },
-  { id: "phd", name: "PhD Vocab", tagline: "Academic heavyweights", emoji: "🔬", palette: 7, words: toWords(PHD) },
-  { id: "word-nerd", name: "Word Nerd", tagline: "Just for fun", emoji: "🤓", palette: 4, words: toWords(WORD_NERD) },
+  { id: "ssat", name: "SSAT", tagline: "Private school entrance", emoji: "🧭", palette: 5, words: toWords(SSAT, "ssat") },
+  { id: "act", name: "ACT", tagline: "College admissions", emoji: "🏁", palette: 4, words: toWords(ACT, "act") },
+  { id: "sat", name: "SAT", tagline: "College admissions", emoji: "📝", palette: 3, words: toWords(SAT, "sat") },
+  { id: "gre", name: "GRE", tagline: "Grad school", emoji: "🧠", palette: 6, words: toWords(GRE, "gre") },
+  { id: "phd", name: "PhD Vocab", tagline: "Academic heavyweights", emoji: "🔬", palette: 7, words: toWords(PHD, "phd") },
+  { id: "word-nerd", name: "Word Nerd", tagline: "Just for fun", emoji: "🤓", palette: 4, words: toWords(WORD_NERD, "word-nerd") },
 ];
 
 export function findCourse(id: string | null | undefined): Course {
