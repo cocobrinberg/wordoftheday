@@ -190,12 +190,13 @@ export default function Courses() {
             const pct = Math.round((p.completed / lessonCount(c)) * 100);
             const selected = c.id === course.id;
             return (
-              <li key={c.id}>
+              <li key={c.id} className="flex">
+                {/* Every card stretches to the tallest one, so long names don't make uneven cards. */}
                 <button
                   type="button"
                   onClick={() => pickCourse(c.id)}
                   aria-pressed={selected}
-                  className={`flex w-36 flex-col items-start gap-2 rounded-2xl p-3 text-left ring-2 transition ${
+                  className={`flex h-full w-36 flex-col items-start gap-2 rounded-2xl p-3 text-left ring-2 transition ${
                     selected
                       ? "-translate-y-0.5 bg-white ring-orange-400 shadow-[0_5px_0_0_var(--color-orange-400)]"
                       : "bg-white/80 ring-stone-200 shadow-[0_4px_0_0_var(--color-stone-200)] hover:-translate-y-0.5 hover:bg-white"
@@ -206,7 +207,7 @@ export default function Courses() {
                   </span>
                   <span className="text-sm leading-tight font-extrabold text-ink">{c.name}</span>
                   <span className="text-xs font-bold text-stone-400">{c.tagline}</span>
-                  <span className="h-1.5 w-full overflow-hidden rounded-full bg-stone-200">
+                  <span className="mt-auto h-1.5 w-full overflow-hidden rounded-full bg-stone-200">
                     <span className="block h-full rounded-full bg-amber-400" style={{ width: `${pct}%` }} />
                   </span>
                 </button>
