@@ -182,7 +182,8 @@ export default function Courses() {
       </div>
 
       {/* Course picker */}
-      <div className="-mx-4 mt-6 overflow-x-auto px-4 pb-3 [scrollbar-width:none]">
+      {/* pt-2 gives the cards' rings and the lifted selected card room inside the scroll area, which clips. */}
+      <div className="-mx-4 mt-4 overflow-x-auto px-4 pt-2 pb-3 [scrollbar-width:none]">
         <ul className="flex w-max gap-3">
           {COURSES.map((c) => {
             const p = courseProgress(progress, c.id);
