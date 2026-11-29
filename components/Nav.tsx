@@ -62,6 +62,16 @@ const links: Tab[] = [
     ),
   },
   {
+    href: "/feed",
+    label: "Feed",
+    icon: icon(
+      <>
+        <path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1Z" fill="currentColor" />
+        <path d="M16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10" />
+      </>,
+    ),
+  },
+  {
     href: "/account",
     label: "Account",
     icon: icon(
@@ -131,7 +141,7 @@ export default function Nav() {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-20 border-t-2 border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
-        <ul className="mx-auto grid max-w-md grid-cols-5 px-2 py-1.5">
+        <ul className="mx-auto grid max-w-md grid-cols-6 px-1 py-1.5">
           {links.map((l) => {
             const active = isActive(l.href);
             return (

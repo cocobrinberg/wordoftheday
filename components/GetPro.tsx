@@ -6,6 +6,7 @@ import { useAccount } from "@/components/Account";
 import { Heart } from "@/components/Lesson";
 import { LANGUAGES } from "@/lib/languages";
 import { redeemPro, usePro } from "@/lib/pro";
+import { postFeedEvent } from "@/lib/feed";
 
 /** The gold "PRO" tag shown once Pro is unlocked. */
 export function ProBadge({ className = "" }: { className?: string }) {
@@ -41,7 +42,7 @@ export default function GetPro({ className = "" }: { className?: string }) {
 
 /** Explains Pro and takes a code to unlock it. */
 export function ProDialog({ onClose }: { onClose: () => void }) {
-  const { account } = useAccount();
+  const { account, token } = useAccount();
   const pro = usePro(account.username);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +63,7 @@ export function ProDialog({ onClose }: { onClose: () => void }) {
     setError(null);
     try {
       await redeemPro(account.username, code);
+      postFeedEvent(token, "pro");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

@@ -8,6 +8,7 @@ import { Loading } from "@/components/Status";
 import { Confetti } from "@/components/Game";
 import { SwordsIcon } from "@/components/BattleInvites";
 import { awardBonus } from "@/lib/xp";
+import { postFeedEvent } from "@/lib/feed";
 import {
   BATTLE_PRIZE,
   BATTLE_SECONDS,
@@ -97,6 +98,7 @@ const FINAL_GRACE_MS = 3000;
 
 function Room({ host, me }: { host: string; me: string }) {
   const isHost = host === me;
+  const { token } = useAccount();
 
   const [phase, setPhase] = useState<Phase>("connecting");
   const [present, setPresent] = useState<string[]>([]);
@@ -237,7 +239,8 @@ function Room({ host, me }: { host: string; me: string }) {
     if (phase !== "done" || winner !== me || awarded.current.has(seed)) return;
     awarded.current.add(seed);
     awardBonus(BATTLE_PRIZE);
-  }, [phase, winner, me, seed]);
+    postFeedEvent(token, "battle_win");
+  }, [phase, winner, me, seed, token]);
 
   const questions = useMemo(() => (seed ? battleQuestions(seed) : []), [seed]);
   const question = questions[qIndex % Math.max(questions.length, 1)];

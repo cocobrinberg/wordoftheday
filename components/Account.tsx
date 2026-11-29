@@ -7,6 +7,7 @@ import { applyTheme, type Audience } from "@/lib/theme";
 import { Loading } from "@/components/Status";
 import { StreakSync } from "@/components/Streak";
 import { XpSync } from "@/components/Game";
+import { FeedSync } from "@/components/Feed";
 import BattleInvites, { BattleBanner } from "@/components/BattleInvites";
 
 const TOKEN_KEY = "wotd-session";
@@ -200,6 +201,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     <Ctx.Provider value={value}>
       <StreakSync token={token!} />
       <XpSync token={token!} username={account.username} />
+      <FeedSync token={token!} username={account.username} />
       <BattleInvites username={account.username} />
       {needsHobbies ? (
         <section className="animate-rise mx-auto max-w-md">
